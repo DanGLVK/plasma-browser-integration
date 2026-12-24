@@ -210,6 +210,11 @@ addCallback("mpris", "pause", function () {
 
 addCallback("mpris", "playPause", function () {
     if (activePlayer) {
+        const ytButton = youTubePlayPauseButton(activePlayer);
+        if (ytButton) {
+            ytButton.click();
+            return;
+        }
         if (activePlayer.paused) { // TODO take into account media sessions playback state
             playerPlay();
         } else {
@@ -536,19 +541,54 @@ function registerAllPlayers() {
     players.forEach(registerPlayer);
 }
 
+function youTubePlayPauseButton(player) {
+    if (!player) {
+        return null;
+    }
+    if (!/(^|\.)youtube(-nocookie)?\.com$/.test(location.hostname)) {
+        return null;
+    }
+    const container = typeof player.closest === "function" ? player.closest(".html5-video-player") : null;
+    if (!container) {
+        return null;
+    }
+    return container.querySelector(".ytp-play-button");
+}
+
 function playerPlay() {
+    if (!activePlayer) {
+        return;
+    }
+    // YouTube resumes a bare video.play()/pause() from an extension context, so go through its own control.
+    if (activePlayer.paused) {
+        const ytButton = youTubePlayPauseButton(activePlayer);
+        if (ytButton) {
+            ytButton.click();
+            return;
+        }
+    }
     // if a media sessions callback is registered, it takes precedence over us manually messing with the player
     if (playerCallbacks.indexOf("play") > -1) {
         executePageAction({"action": "mpris", "mprisCallbackName": "play"});
-    } else if (activePlayer) {
+    } else {
         activePlayer.play();
     }
 }
 
 function playerPause() {
+    if (!activePlayer) {
+        return;
+    }
+    if (!activePlayer.paused) {
+        const ytButton = youTubePlayPauseButton(activePlayer);
+        if (ytButton) {
+            ytButton.click();
+            return;
+        }
+    }
     if (playerCallbacks.indexOf("pause") > -1) {
         executePageAction({"action": "mpris", "mprisCallbackName": "pause"});
-    } else if (activePlayer) {
+    } else {
         activePlayer.pause();
     }
 }
