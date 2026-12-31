@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Browser Extensions (boot update)
+GenericName=Auto-update forked browser extensions
+Comment=Fetches plasma-browser-integration and LocalCDN extension updates on startup and reloads them unpacked in Chrome/Brave/Firefox
+Exec=env PLASMA_BROWSER_INTEGRATION_DIR=/home/dan2/Documentos/checksum/re/plasma-browser-integration LOCALCDN_DIR=/home/dan2/Documentos/checksum/re/LocalCDN /home/dan2/.local/bin/plasma-browser-extensions-boot
+Terminal=false
+Hidden=false
+NoDisplay=false
+X-KDE-AutostartAfter=plasma-shell
+Categories=System;
