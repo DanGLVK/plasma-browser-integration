@@ -9,13 +9,11 @@
 
 #include "abstractbrowserplugin.h"
 
+#include <QByteArray>
 #include <QHash>
 #include <QString>
-#include <QTemporaryFile>
 #include <QTimer>
 #include <QUrl>
-
-#include <memory>
 
 class QDBusObjectPath;
 class QDBusAbstractAdaptor;
@@ -110,6 +108,9 @@ public:
     void SetPosition(const QDBusObjectPath &path, qlonglong position);
     void OpenUri(const QString &uri);
 
+    // Artwork
+    QByteArray GetArtwork(const QString &url);
+
 Q_SIGNALS:
     void fullscreenChanged();
     void canSetFullscreenChanged();
@@ -137,9 +138,11 @@ private:
     bool processFetchedArtwork(const QJsonObject &payload);
 
     QString effectiveTitle() const;
+    QString artworkUrl() const;
 
     QDBusAbstractAdaptor *m_root;
     QDBusAbstractAdaptor *m_player;
+    QDBusAbstractAdaptor *m_artwork;
 
     QTimer m_propertyChangeSignalTimer;
     // interface - <property name, value>
@@ -166,10 +169,11 @@ private:
     QString m_title;
     QString m_artist;
     QString m_album;
-    // Downloaded by extension, cached locally, preferred.
+    // Downloaded by extension and cached in memory.
     QUrl m_pendingArtworkUrl;
     QUrl m_artworkUrl;
-    std::unique_ptr<QTemporaryFile> m_localArtwork;
+    QByteArray m_artworkData;
+    QString m_artworkToken;
     // Provided by website (older extension).
     QUrl m_mediaSessionArtworkUrl;
     QUrl m_posterUrl;

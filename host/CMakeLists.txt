@@ -31,6 +31,7 @@ set(HOST_SOURCES main.cpp
 
 qt_add_dbus_adaptor(HOST_SOURCES ../dbus/org.mpris.MediaPlayer2.xml mprisplugin.h MPrisPlugin mprisroot MPrisRoot)
 qt_add_dbus_adaptor(HOST_SOURCES ../dbus/org.mpris.MediaPlayer2.Player.xml mprisplugin.h MPrisPlugin mprisplayer MPrisPlayer)
+qt_add_dbus_adaptor(HOST_SOURCES ../dbus/org.kde.plasma.browser_integration.Artwork.xml mprisplugin.h MPrisPlugin mprisartwork MPrisArtwork)
 
 qt_add_dbus_adaptor(HOST_SOURCES ../dbus/org.kde.krunner1.xml abstractkrunnerplugin.h AbstractKRunnerPlugin)
 

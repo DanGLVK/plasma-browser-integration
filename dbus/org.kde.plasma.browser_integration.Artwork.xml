@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<node>
+  <interface name="org.kde.plasma.browser_integration.Artwork">
+    <method name="GetArtwork">
+      <arg name="url" type="s" direction="in"/>
+      <arg name="data" type="ay" direction="out"/>
+    </method>
+  </interface>
+</node>

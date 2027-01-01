@@ -8,14 +8,13 @@
 #include "mprisplugin.h"
 
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDBusConnection>
 #include <QDBusObjectPath>
-#include <QDir>
 #include <QGuiApplication>
 #include <QImageReader>
-#include <QMimeDatabase>
-#include <QMimeType>
 
+#include "mprisartwork.h"
 #include "mprisplayer.h"
 #include "mprisroot.h"
 
@@ -42,6 +41,7 @@ MPrisPlugin::MPrisPlugin(QObject *parent)
     : AbstractBrowserPlugin(QStringLiteral("mpris"), 1, parent)
     , m_root(new MPrisRoot(this))
     , m_player(new MPrisPlayer(this))
+    , m_artwork(new MPrisArtwork(this))
     , m_playbackStatus(QStringLiteral("Stopped"))
     , m_loopStatus(QStringLiteral("None"))
 {
@@ -77,7 +77,8 @@ bool MPrisPlugin::onLoad()
 bool MPrisPlugin::onUnload()
 {
     unregisterService();
-    m_localArtwork.reset();
+    m_artworkData.clear();
+    m_artworkToken.clear();
     m_artworkUrl.clear();
     return true;
 }
@@ -170,7 +171,8 @@ void MPrisPlugin::handleData(const QString &event, const QJsonObject &data)
         m_title.clear();
         m_artist.clear();
 
-        m_localArtwork.reset();
+        m_artworkData.clear();
+        m_artworkToken.clear();
         m_artworkUrl.clear();
         m_pendingArtworkUrl.clear();
         m_mediaSessionArtworkUrl.clear();
@@ -525,16 +527,7 @@ QVariantMap MPrisPlugin::metadata() const
         metadata.insert(QStringLiteral("xesam:artist"), QStringList{sanitizedString(m_artist)});
     }
 
-    QString artUrlStr;
-    if (m_localArtwork && !m_localArtwork->fileName().isEmpty()) {
-        artUrlStr = QUrl::fromLocalFile(m_localArtwork->fileName()).toString();
-    }
-    if (artUrlStr.isEmpty()) {
-        artUrlStr = sanitizedUrlDisplayString(m_mediaSessionArtworkUrl);
-    }
-    if (artUrlStr.isEmpty()) {
-        artUrlStr = sanitizedUrlDisplayString(m_posterUrl);
-    }
+    const QString artUrlStr = artworkUrl();
     if (!artUrlStr.isEmpty()) {
         metadata.insert(QStringLiteral("mpris:artUrl"), artUrlStr);
     }
@@ -547,6 +540,34 @@ QVariantMap MPrisPlugin::metadata() const
     }
 
     return metadata;
+}
+
+QString MPrisPlugin::artworkUrl() const
+{
+    if (!m_artworkData.isEmpty()) {
+        const QString url = sanitizedUrlDisplayString(m_artworkUrl);
+        if (!url.isEmpty()) {
+            return url;
+        }
+        if (!m_artworkToken.isEmpty()) {
+            return QStringLiteral("plasma-browser-integration://artwork/") + m_artworkToken;
+        }
+    }
+
+    const QString mediaSessionUrl = sanitizedUrlDisplayString(m_mediaSessionArtworkUrl);
+    if (!mediaSessionUrl.isEmpty()) {
+        return mediaSessionUrl;
+    }
+
+    return sanitizedUrlDisplayString(m_posterUrl);
+}
+
+QByteArray MPrisPlugin::GetArtwork(const QString &url)
+{
+    if (m_artworkData.isEmpty() || url.isEmpty() || url != artworkUrl()) {
+        return {};
+    }
+    return m_artworkData;
 }
 
 void MPrisPlugin::setPlaybackStatus(const QString &playbackStatus)
@@ -696,7 +717,8 @@ bool MPrisPlugin::processFetchedArtwork(const QJsonObject &payload)
         return false;
     }
 
-    m_localArtwork.reset();
+    m_artworkData.clear();
+    m_artworkToken.clear();
     m_artworkUrl.clear();
     m_pendingArtworkUrl.clear();
 
@@ -706,36 +728,8 @@ bool MPrisPlugin::processFetchedArtwork(const QJsonObject &payload)
         return true;
     }
 
-    // For completeness' sake, add a file extension.
-    // We cannot really trust the mimeType provided by the website (YouTube claims it's JPEG but it's actually AVIF)
-    // but it doesn't really matter.
-    QMimeDatabase mimeDb;
-    QMimeType mimeType = mimeDb.mimeTypeForName(payload.value(QStringLiteral("mimeType")).toString());
-    if (!mimeType.isValid() || mimeType.isDefault()) {
-        mimeType = mimeDb.mimeTypeForFileNameAndData(artworkUrl.fileName(), data);
-    }
-
-    QString pattern;
-    pattern.append(QStringLiteral("plasma-browser-integration_artwork_XXXXXX"));
-    if (const QString suffix = mimeType.preferredSuffix(); !suffix.isEmpty()) {
-        pattern.append(QLatin1Char('.'));
-        pattern.append(suffix);
-    }
-
-    const QString filePath = QDir::tempPath() + QLatin1Char('/') + pattern;
-    m_localArtwork = std::make_unique<QTemporaryFile>(filePath);
-    if (!m_localArtwork->open()) {
-        qWarning() << "Failed to open artwork temp file" << filePath << "for writing" << m_localArtwork->errorString();
-        // Local failure, clear artwork.
-        return true;
-    }
-
-    m_localArtwork->write(data);
-
-    // Close and flush before we announce the file via MPRIS.
-    // The file remains until the QTemporaryFile is destroyed.
-    m_localArtwork->close();
-
+    m_artworkData = data;
+    m_artworkToken = QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex());
     m_artworkUrl = artworkUrl;
     return true;
 }
